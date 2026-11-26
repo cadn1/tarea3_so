@@ -53,6 +53,19 @@ int main() {
         return 1;
     }
 
+    long long minimoKb;
+    long long maximoKb;
+    if (!leerEnteroPositivo("TAMAÑO MÍNIMO DE ARCHIVO (KB):", minimoKb) ||
+        !leerEnteroPositivo("TAMAÑO MÁXIMO DE ARCHIVO (KB):", maximoKb)) {
+        std::cerr << "[!] ERROR: INGRESA UN ENTERO POSITIVO [!].\n";
+        return 1;
+    }
+
+    if (minimoKb > maximoKb) {
+        std::cerr << "[!] ERROR: EL TAMAÑO MÍNIMO DE ARCHIVO SUPERA AL MÁXIMO [!].\n";
+        return 1;
+    }
+
     try {
         bloques.resize(static_cast<std::vector<int>::size_type>(totalBloques), bloqueLibre);
     } catch (const std::bad_alloc&) {
@@ -65,6 +78,7 @@ int main() {
                                        [](int bloque) { return bloque > 0; });
 
     std::cout << "MECANISMO ELEGIDO: " << mecanismo << '\n';
+    std::cout << "RANGO DE TAMAÑOS DE ARCHIVO: " << minimoKb << " a " << maximoKb << " KB\n";
     std::cout << "BLOQUES COMPLETOS: " << totalBloques << '\n';
     std::cout << "BLOQUES LIBRES: " << libres << '\n';
     std::cout << "BLOQUES OCUPADOS: " << ocupados << '\n';
