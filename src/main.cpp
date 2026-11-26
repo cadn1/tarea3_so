@@ -1,7 +1,10 @@
+#include <algorithm>
 #include <iostream>
 #include <limits>
+#include <new>
 #include <sstream>
 #include <string>
+#include <vector>
 
 bool leerEnteroPositivo(const char* mensaje, long long& valor) {
     std::cout << mensaje << std::endl;
@@ -33,6 +36,37 @@ int main() {
     }
 
     const long long discoKb = discoMb * kbPorMb;
-    std::cout << "BLOQUES COMPLETOS: " << discoKb / bloqueKb << '\n';
+    const long long totalBloques = discoKb / bloqueKb;
+    constexpr int bloqueLibre = -1;
+    std::vector<int> bloques;
+
+    if (static_cast<unsigned long long>(totalBloques) > bloques.max_size()) {
+        std::cerr << "[!] ERROR: HAY DEMASIADOS BLOQUES PARA EL VECTOR [!].\n";
+        return 1;
+    }
+
+    std::cout << "MECANISMO DE ASIGNACIÓN (contigua, enlazada o indexada):" << std::endl;
+    std::string mecanismo;
+    if (!std::getline(std::cin, mecanismo) ||
+        (mecanismo != "contigua" && mecanismo != "enlazada" && mecanismo != "indexada")) {
+        std::cerr << "[!] ERROR: ESCRIBE contigua, enlazada o indexada [!].\n";
+        return 1;
+    }
+
+    try {
+        bloques.resize(static_cast<std::vector<int>::size_type>(totalBloques), bloqueLibre);
+    } catch (const std::bad_alloc&) {
+        std::cerr << "[!] ERROR: NO HAY MEMORIA SUFICIENTE PARA LOS BLOQUES [!].\n";
+        return 1;
+    }
+
+    const auto libres = std::count(bloques.cbegin(), bloques.cend(), bloqueLibre);
+    const auto ocupados = std::count_if(bloques.cbegin(), bloques.cend(),
+                                       [](int bloque) { return bloque > 0; });
+
+    std::cout << "MECANISMO ELEGIDO: " << mecanismo << '\n';
+    std::cout << "BLOQUES COMPLETOS: " << totalBloques << '\n';
+    std::cout << "BLOQUES LIBRES: " << libres << '\n';
+    std::cout << "BLOQUES OCUPADOS: " << ocupados << '\n';
     return 0;
 }
