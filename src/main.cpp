@@ -2,6 +2,7 @@
 #include <iostream>
 #include <limits>
 #include <new>
+#include <random>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -73,6 +74,11 @@ int main() {
         return 1;
     }
 
+    std::random_device semilla;
+    std::mt19937 generador(semilla());
+    std::uniform_int_distribution<long long> distribucion(minimoKb, maximoKb);
+    const long long tamanoGeneradoKb = distribucion(generador);
+
     const auto libres = std::count(bloques.cbegin(), bloques.cend(), bloqueLibre);
     const auto ocupados = std::count_if(bloques.cbegin(), bloques.cend(),
                                        [](int bloque) { return bloque > 0; });
@@ -82,5 +88,6 @@ int main() {
     std::cout << "BLOQUES COMPLETOS: " << totalBloques << '\n';
     std::cout << "BLOQUES LIBRES: " << libres << '\n';
     std::cout << "BLOQUES OCUPADOS: " << ocupados << '\n';
+    std::cout << "TAMAÑO GENERADO: " << tamanoGeneradoKb << " KB\n";
     return 0;
 }
