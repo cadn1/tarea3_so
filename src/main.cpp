@@ -1,3 +1,5 @@
+#include "asignacion_contigua.h"
+
 #include <algorithm>
 #include <iostream>
 #include <limits>
@@ -38,7 +40,6 @@ int main() {
 
     const long long discoKb = discoMb * kbPorMb;
     const long long totalBloques = discoKb / bloqueKb;
-    constexpr int bloqueLibre = -1;
     std::vector<int> bloques;
 
     if (static_cast<unsigned long long>(totalBloques) > bloques.max_size()) {
@@ -79,6 +80,32 @@ int main() {
     std::uniform_int_distribution<long long> distribucion(minimoKb, maximoKb);
     const long long tamanoGeneradoKb = distribucion(generador);
 
+    int codigoSalida = 0;
+    if (mecanismo == "contigua") {
+        constexpr int idArchivo = 1;
+        const long long bloquesNecesarios =
+            tamanoGeneradoKb / bloqueKb + (tamanoGeneradoKb % bloqueKb != 0);
+        const auto resultado = asignarContigua(bloques, bloquesNecesarios, idArchivo);
+
+        if (resultado.estado == EstadoAsignacionContigua::espacioInsuficiente) {
+            std::cerr << "[!] ERROR: ESPACIO CONTIGUO INSUFICIENTE. SE REQUIEREN "
+                      << bloquesNecesarios << " BLOQUES [!].\n";
+            codigoSalida = 1;
+        } else if (resultado.estado == EstadoAsignacionContigua::fragmentacionExterna) {
+            std::cerr << "[!] ERROR: FRAGMENTACIÓN EXTERNA. NO HAY UN TRAMO LIBRE DE "
+                      << bloquesNecesarios << " BLOQUES CONSECUTIVOS [!].\n";
+            codigoSalida = 1;
+        } else {
+            const long long bloqueInicial = resultado.bloqueInicial;
+            const long long bloqueFinal = bloqueInicial + (bloquesNecesarios - 1);
+            std::cout << "ID DEL ARCHIVO: " << idArchivo << '\n'
+                      << "TAMAÑO DEL ARCHIVO: " << tamanoGeneradoKb << " KB\n"
+                      << "BLOQUE INICIAL: " << bloqueInicial << '\n'
+                      << "BLOQUE FINAL: " << bloqueFinal << '\n'
+                      << "BLOQUES ASIGNADOS: " << bloquesNecesarios << '\n';
+        }
+    }
+
     const auto libres = std::count(bloques.cbegin(), bloques.cend(), bloqueLibre);
     const auto ocupados = std::count_if(bloques.cbegin(), bloques.cend(),
                                        [](int bloque) { return bloque > 0; });
@@ -89,5 +116,5 @@ int main() {
     std::cout << "BLOQUES LIBRES: " << libres << '\n';
     std::cout << "BLOQUES OCUPADOS: " << ocupados << '\n';
     std::cout << "TAMAÑO GENERADO: " << tamanoGeneradoKb << " KB\n";
-    return 0;
+    return codigoSalida;
 }
