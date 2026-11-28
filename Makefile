@@ -8,9 +8,21 @@ cabeceras = src/disco.h src/asignacion.h
 simulador_so: src/main.cpp $(fuentes) $(cabeceras)
 	$(CXX) $(CXXFLAGS) src/main.cpp $(fuentes) -o $@ $(LDLIBS)
 
-.PHONY: test
-test: pruebas_so
-	./pruebas_so
+grupos_cpp = disco contigua enlazada indexada
+objetivos_cpp = $(addprefix test-,$(grupos_cpp))
+binarios_cpp = $(addprefix build/tests/,$(grupos_cpp))
 
-pruebas_so: tests/pruebas.cpp $(fuentes) $(cabeceras)
-	$(CXX) $(CXXFLAGS) -Isrc tests/pruebas.cpp $(fuentes) -o $@ $(LDLIBS)
+.PHONY: test $(objetivos_cpp) test-simulador
+test: $(objetivos_cpp) test-simulador
+
+$(objetivos_cpp): test-%: build/tests/%
+	@echo "[pruebas] $*"
+	./$<
+
+$(binarios_cpp): build/tests/%: tests/%.cpp tests/comprobaciones.h $(fuentes) $(cabeceras)
+	@mkdir -p $(@D)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -Isrc $< $(fuentes) -o $@ $(LDLIBS)
+
+test-simulador: simulador_so
+	@echo "[pruebas] simulador"
+	python3 tests/simulador.py ./simulador_so
