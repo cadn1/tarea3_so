@@ -1,12 +1,10 @@
 #include "asignacion.h"
 
 #include <cassert>
+#include <initializer_list>
 #include <limits>
 
-void comprobarFallo(Disco& disco, int identificador, long long tamanoKb,
-                    long long bloqueKb, ResultadoAsignacion esperado) {
-    const Disco anterior = disco;
-    assert(asignarContigua(disco, identificador, tamanoKb, bloqueKb) == esperado);
+void comprobarDiscoIntacto(const Disco& disco, const Disco& anterior) {
     assert(disco.bloques == anterior.bloques);
     assert(disco.archivos.size() == anterior.archivos.size());
     for (std::vector<Archivo>::size_type indice = 0; indice < disco.archivos.size(); ++indice) {
@@ -15,7 +13,64 @@ void comprobarFallo(Disco& disco, int identificador, long long tamanoKb,
         assert(actual.identificador == previo.identificador);
         assert(actual.tamanoKb == previo.tamanoKb);
         assert(actual.bloques == previo.bloques);
+        assert(actual.bloqueInicial == previo.bloqueInicial);
+        assert(actual.enlaces == previo.enlaces);
     }
+}
+
+void comprobarFallo(Disco& disco, int identificador, long long tamanoKb,
+                    long long bloqueKb, ResultadoAsignacion esperado) {
+    const Disco anterior = disco;
+    assert(asignarContigua(disco, identificador, tamanoKb, bloqueKb) == esperado);
+    comprobarDiscoIntacto(disco, anterior);
+}
+
+void comprobarCadena(const Archivo& archivo, std::initializer_list<EnlaceBloque> esperada) {
+    assert(archivo.enlaces.size() == esperada.size());
+    auto bloque = archivo.bloqueInicial;
+    for (const auto indice : esperada) {
+        assert(bloque == indice);
+        bloque = archivo.enlaces.at(bloque);
+    }
+    assert(bloque == finCadena);
+}
+
+void probarEnlazada() {
+    using Resultado = ResultadoAsignacion;
+    Disco disco;
+    inicializarBloques(disco, kbPorMb / 4);
+    assert(asignarEnlazada(disco, 1, 4, 4) == Resultado::exitosa);
+    assert(disco.archivos.size() == 1);
+    comprobarCadena(disco.archivos.back(), {0, 1});
+    assert(disco.bloques[0] == 1 && disco.bloques[1] == 1);
+    assert(contarBloquesLibres(disco.bloques) == 254);
+    assert(disco.bloques.size() - contarBloquesLibres(disco.bloques) == 2);
+
+    inicializarBloques(disco, kbPorMb / 4);
+    assert(asignarContigua(disco, 1, 4, 4) == Resultado::exitosa);
+    assert((disco.archivos.back().bloques == std::vector<std::vector<int>::size_type>{0}));
+    assert(contarBloquesLibres(disco.bloques) == 255);
+
+    const Archivo archivo7{7, 1, {1}, 1, {{1, finCadena}}};
+    const Archivo archivo8{8, 1, {3}};
+    disco = {{bloqueLibre, 7, bloqueLibre, 8, bloqueLibre}, {archivo7, archivo8}};
+    assert(asignarEnlazada(disco, 1, 2, 1) == Resultado::exitosa);
+    comprobarCadena(disco.archivos.back(), {0, 2, 4});
+    assert((disco.bloques == std::vector<int>{1, 7, 1, 8, 1}));
+    comprobarCadena(disco.archivos.front(), {1});
+
+    disco = {{bloqueLibre, 7, bloqueLibre, 8}, {archivo7, archivo8}};
+    const Disco anterior = disco;
+    assert(asignarEnlazada(disco, 1, 2, 1) == Resultado::espacioInsuficiente);
+    assert(asignarEnlazada(disco, 7, 1, 1) == Resultado::archivoDuplicado);
+    assert(asignarEnlazada(disco, 0, 1, 1) == Resultado::identificadorInvalido);
+    assert(asignarEnlazada(disco, 1, 0, 1) == Resultado::tamanoInvalido);
+    assert(asignarEnlazada(disco, 1, 1, 0) == Resultado::tamanoInvalido);
+    const auto maximo = std::numeric_limits<long long>::max();
+    assert(asignarEnlazada(disco, 1, maximo, 1) == Resultado::espacioInsuficiente);
+    comprobarDiscoIntacto(disco, anterior);
+    assert(asignarEnlazada(disco, 1, maximo, maximo) == Resultado::exitosa);
+    comprobarCadena(disco.archivos.back(), {0, 2});
 }
 
 int main() {
@@ -72,4 +127,5 @@ int main() {
     assert(asignarContigua(disco, 2, 16, 8) == Resultado::exitosa);
     assert((disco.bloques == std::vector<int>{bloqueLibre, 1, 2, 2, 1, bloqueLibre, bloqueLibre}));
     assert((disco.archivos.back().bloques == std::vector<std::vector<int>::size_type>{2, 3}));
+    probarEnlazada();
 }

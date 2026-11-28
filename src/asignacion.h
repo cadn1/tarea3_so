@@ -16,5 +16,7 @@ enum class ResultadoAsignacion {
 long long calcularBloquesNecesarios(long long tamanoKb, long long bloqueKb);
 ResultadoAsignacion asignarContigua(Disco& disco, int identificador,
                                     long long tamanoKb, long long bloqueKb);
+ResultadoAsignacion asignarEnlazada(Disco& disco, int identificador,
+                                    long long tamanoKb, long long bloqueKb);
 
 #endif

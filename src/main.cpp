@@ -84,31 +84,45 @@ int main() {
     const long long tamanoGeneradoKb = distribucion(generador);
 
     int codigoSalida = 0;
-    if (mecanismo == "contigua") {
+    const bool enlazada = mecanismo == "enlazada";
+    if (mecanismo == "contigua" || enlazada) {
         constexpr int idArchivo = 1;
-        const auto resultado = asignarContigua(disco, idArchivo, tamanoGeneradoKb, bloqueKb);
-        const auto bloquesNecesarios = calcularBloquesNecesarios(tamanoGeneradoKb, bloqueKb);
+        const auto resultado = enlazada
+            ? asignarEnlazada(disco, idArchivo, tamanoGeneradoKb, bloqueKb)
+            : asignarContigua(disco, idArchivo, tamanoGeneradoKb, bloqueKb);
 
         if (resultado == ResultadoAsignacion::espacioInsuficiente) {
-            std::cerr << "[!] ERROR: ESPACIO CONTIGUO INSUFICIENTE. SE REQUIEREN "
-                      << bloquesNecesarios << " BLOQUES [!].\n";
+            if (enlazada) {
+                std::cerr << "[!] ERROR: ESPACIO INSUFICIENTE PARA LA CADENA [!].\n";
+            } else {
+                std::cerr << "[!] ERROR: ESPACIO CONTIGUO INSUFICIENTE. SE REQUIEREN "
+                          << calcularBloquesNecesarios(tamanoGeneradoKb, bloqueKb) << " BLOQUES [!].\n";
+            }
             codigoSalida = 1;
         } else if (resultado == ResultadoAsignacion::fragmentacionExterna) {
             std::cerr << "[!] ERROR: FRAGMENTACIÓN EXTERNA. NO HAY UN TRAMO LIBRE DE "
-                      << bloquesNecesarios << " BLOQUES CONSECUTIVOS [!].\n";
+                      << calcularBloquesNecesarios(tamanoGeneradoKb, bloqueKb) << " BLOQUES CONSECUTIVOS [!].\n";
             codigoSalida = 1;
         } else if (resultado != ResultadoAsignacion::exitosa) {
             std::cerr << "[!] ERROR: NO SE PUDO ASIGNAR EL ARCHIVO [!].\n";
             codigoSalida = 1;
         } else {
-            const auto& bloquesArchivo = disco.archivos.back().bloques;
-            const auto bloqueInicial = bloquesArchivo.front();
-            const auto bloqueFinal = bloquesArchivo.back();
+            const auto& archivo = disco.archivos.back();
             std::cout << "ID DEL ARCHIVO: " << idArchivo << '\n'
-                      << "TAMAÑO DEL ARCHIVO: " << tamanoGeneradoKb << " KB\n"
-                      << "BLOQUE INICIAL: " << bloqueInicial << '\n'
-                      << "BLOQUE FINAL: " << bloqueFinal << '\n'
-                      << "BLOQUES ASIGNADOS: " << bloquesNecesarios << '\n';
+                      << "TAMAÑO DEL ARCHIVO: " << tamanoGeneradoKb << " KB\n";
+            if (enlazada) {
+                std::cout << "BLOQUE INICIAL: " << archivo.bloqueInicial << '\n'
+                          << "CADENA ASIGNADA: ";
+                for (auto bloque = archivo.bloqueInicial; bloque != finCadena;
+                     bloque = archivo.enlaces.at(bloque)) {
+                    std::cout << bloque << " → ";
+                }
+                std::cout << "FIN\n";
+            } else {
+                std::cout << "BLOQUE INICIAL: " << archivo.bloques.front() << '\n'
+                          << "BLOQUE FINAL: " << archivo.bloques.back() << '\n';
+            }
+            std::cout << "BLOQUES ASIGNADOS: " << archivo.bloques.size() << '\n';
         }
     }
 

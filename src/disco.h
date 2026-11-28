@@ -1,16 +1,24 @@
 #ifndef DISCO_H
 #define DISCO_H
 
+#include <cstdint>
+#include <limits>
+#include <unordered_map>
 #include <vector>
 
 inline constexpr long long kbPorMb = 1024;
 inline constexpr int bloqueLibre = -1;
+using EnlaceBloque = std::uint32_t;
+inline constexpr EnlaceBloque finCadena = std::numeric_limits<EnlaceBloque>::max();
 
 struct Archivo {
     int identificador;
     long long tamanoKb;
     // Posiciones de los bloques asociados en el vector del disco.
     std::vector<std::vector<int>::size_type> bloques;
+    EnlaceBloque bloqueInicial = finCadena;
+    // Índice físico del bloque -> índice físico del siguiente, o finCadena.
+    std::unordered_map<EnlaceBloque, EnlaceBloque> enlaces{};
 };
 
 struct Disco {
