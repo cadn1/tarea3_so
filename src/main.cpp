@@ -1,13 +1,11 @@
-#include "asignacion_contigua.h"
+#include "asignacion.h"
 
-#include <algorithm>
 #include <iostream>
 #include <limits>
 #include <new>
 #include <random>
 #include <sstream>
 #include <string>
-#include <vector>
 
 bool leerEnteroPositivo(const char* mensaje, long long& valor) {
     std::cout << mensaje << std::endl;
@@ -23,7 +21,6 @@ bool leerEnteroPositivo(const char* mensaje, long long& valor) {
 }
 
 int main() {
-    constexpr long long kbPorMb = 1024;
     long long discoMb;
     long long bloqueKb;
 
@@ -40,10 +37,29 @@ int main() {
 
     const long long discoKb = discoMb * kbPorMb;
     const long long totalBloques = discoKb / bloqueKb;
-    std::vector<int> bloques;
+    if (totalBloques == 0) {
+        std::cerr << "[!] ERROR: EL DISCO NO TIENE BLOQUES COMPLETOS [!].\n";
+        return 1;
+    }
+
+    Disco disco;
+    auto& bloques = disco.bloques;
 
     if (static_cast<unsigned long long>(totalBloques) > bloques.max_size()) {
         std::cerr << "[!] ERROR: HAY DEMASIADOS BLOQUES PARA EL VECTOR [!].\n";
+        return 1;
+    }
+
+    long long archivoMinKb;
+    long long archivoMaxKb;
+    if (!leerEnteroPositivo("TAMAÑO MÍNIMO DE ARCHIVO (KB):", archivoMinKb) ||
+        !leerEnteroPositivo("TAMAÑO MÁXIMO DE ARCHIVO (KB):", archivoMaxKb)) {
+        std::cerr << "[!] ERROR: INGRESA UN ENTERO POSITIVO [!].\n";
+        return 1;
+    }
+
+    if (archivoMinKb > archivoMaxKb) {
+        std::cerr << "[!] ERROR: EL TAMAÑO MÍNIMO SUPERA AL MÁXIMO [!].\n";
         return 1;
     }
 
@@ -55,21 +71,8 @@ int main() {
         return 1;
     }
 
-    long long minimoKb;
-    long long maximoKb;
-    if (!leerEnteroPositivo("TAMAÑO MÍNIMO DE ARCHIVO (KB):", minimoKb) ||
-        !leerEnteroPositivo("TAMAÑO MÁXIMO DE ARCHIVO (KB):", maximoKb)) {
-        std::cerr << "[!] ERROR: INGRESA UN ENTERO POSITIVO [!].\n";
-        return 1;
-    }
-
-    if (minimoKb > maximoKb) {
-        std::cerr << "[!] ERROR: EL TAMAÑO MÍNIMO DE ARCHIVO SUPERA AL MÁXIMO [!].\n";
-        return 1;
-    }
-
     try {
-        bloques.resize(static_cast<std::vector<int>::size_type>(totalBloques), bloqueLibre);
+        inicializarBloques(disco, static_cast<std::vector<int>::size_type>(totalBloques));
     } catch (const std::bad_alloc&) {
         std::cerr << "[!] ERROR: NO HAY MEMORIA SUFICIENTE PARA LOS BLOQUES [!].\n";
         return 1;
@@ -77,27 +80,30 @@ int main() {
 
     std::random_device semilla;
     std::mt19937 generador(semilla());
-    std::uniform_int_distribution<long long> distribucion(minimoKb, maximoKb);
+    std::uniform_int_distribution<long long> distribucion(archivoMinKb, archivoMaxKb);
     const long long tamanoGeneradoKb = distribucion(generador);
 
     int codigoSalida = 0;
     if (mecanismo == "contigua") {
         constexpr int idArchivo = 1;
-        const long long bloquesNecesarios =
-            tamanoGeneradoKb / bloqueKb + (tamanoGeneradoKb % bloqueKb != 0);
-        const auto resultado = asignarContigua(bloques, bloquesNecesarios, idArchivo);
+        const auto resultado = asignarContigua(disco, idArchivo, tamanoGeneradoKb, bloqueKb);
+        const auto bloquesNecesarios = calcularBloquesNecesarios(tamanoGeneradoKb, bloqueKb);
 
-        if (resultado.estado == EstadoAsignacionContigua::espacioInsuficiente) {
+        if (resultado == ResultadoAsignacion::espacioInsuficiente) {
             std::cerr << "[!] ERROR: ESPACIO CONTIGUO INSUFICIENTE. SE REQUIEREN "
                       << bloquesNecesarios << " BLOQUES [!].\n";
             codigoSalida = 1;
-        } else if (resultado.estado == EstadoAsignacionContigua::fragmentacionExterna) {
+        } else if (resultado == ResultadoAsignacion::fragmentacionExterna) {
             std::cerr << "[!] ERROR: FRAGMENTACIÓN EXTERNA. NO HAY UN TRAMO LIBRE DE "
                       << bloquesNecesarios << " BLOQUES CONSECUTIVOS [!].\n";
             codigoSalida = 1;
+        } else if (resultado != ResultadoAsignacion::exitosa) {
+            std::cerr << "[!] ERROR: NO SE PUDO ASIGNAR EL ARCHIVO [!].\n";
+            codigoSalida = 1;
         } else {
-            const long long bloqueInicial = resultado.bloqueInicial;
-            const long long bloqueFinal = bloqueInicial + (bloquesNecesarios - 1);
+            const auto& bloquesArchivo = disco.archivos.back().bloques;
+            const auto bloqueInicial = bloquesArchivo.front();
+            const auto bloqueFinal = bloquesArchivo.back();
             std::cout << "ID DEL ARCHIVO: " << idArchivo << '\n'
                       << "TAMAÑO DEL ARCHIVO: " << tamanoGeneradoKb << " KB\n"
                       << "BLOQUE INICIAL: " << bloqueInicial << '\n'
@@ -106,12 +112,11 @@ int main() {
         }
     }
 
-    const auto libres = std::count(bloques.cbegin(), bloques.cend(), bloqueLibre);
-    const auto ocupados = std::count_if(bloques.cbegin(), bloques.cend(),
-                                       [](int bloque) { return bloque > 0; });
+    const auto libres = contarBloquesLibres(bloques);
+    const auto ocupados = bloques.size() - libres;
 
     std::cout << "MECANISMO ELEGIDO: " << mecanismo << '\n';
-    std::cout << "RANGO DE TAMAÑOS DE ARCHIVO: " << minimoKb << " a " << maximoKb << " KB\n";
+    std::cout << "RANGO DE TAMAÑOS DE ARCHIVO: " << archivoMinKb << " a " << archivoMaxKb << " KB\n";
     std::cout << "BLOQUES COMPLETOS: " << totalBloques << '\n';
     std::cout << "BLOQUES LIBRES: " << libres << '\n';
     std::cout << "BLOQUES OCUPADOS: " << ocupados << '\n';

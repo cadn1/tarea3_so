@@ -1,10 +1,10 @@
 #ifndef ASIGNACION_CONTIGUA_H
 #define ASIGNACION_CONTIGUA_H
 
+#include "disco.h"
+
 #include <algorithm>
 #include <vector>
-
-inline constexpr int bloqueLibre = -1;
 
 enum class EstadoAsignacionContigua {
     asignado,
