@@ -1,10 +1,10 @@
-#include <algorithm>
+#include "disco.h"
+
 #include <iostream>
 #include <limits>
 #include <new>
 #include <sstream>
 #include <string>
-#include <vector>
 
 bool leerEnteroPositivo(const char* mensaje, long long& valor) {
     std::cout << mensaje << std::endl;
@@ -20,7 +20,6 @@ bool leerEnteroPositivo(const char* mensaje, long long& valor) {
 }
 
 int main() {
-    constexpr long long kbPorMb = 1024;
     long long discoMb;
     long long bloqueKb;
 
@@ -37,11 +36,29 @@ int main() {
 
     const long long discoKb = discoMb * kbPorMb;
     const long long totalBloques = discoKb / bloqueKb;
-    constexpr int bloqueLibre = -1;
-    std::vector<int> bloques;
+    if (totalBloques == 0) {
+        std::cerr << "[!] ERROR: EL DISCO NO TIENE BLOQUES COMPLETOS [!].\n";
+        return 1;
+    }
+
+    Disco disco;
+    auto& bloques = disco.bloques;
 
     if (static_cast<unsigned long long>(totalBloques) > bloques.max_size()) {
         std::cerr << "[!] ERROR: HAY DEMASIADOS BLOQUES PARA EL VECTOR [!].\n";
+        return 1;
+    }
+
+    long long archivoMinKb;
+    long long archivoMaxKb;
+    if (!leerEnteroPositivo("TAMAÑO MÍNIMO DE ARCHIVO (KB):", archivoMinKb) ||
+        !leerEnteroPositivo("TAMAÑO MÁXIMO DE ARCHIVO (KB):", archivoMaxKb)) {
+        std::cerr << "[!] ERROR: INGRESA UN ENTERO POSITIVO [!].\n";
+        return 1;
+    }
+
+    if (archivoMinKb > archivoMaxKb) {
+        std::cerr << "[!] ERROR: EL TAMAÑO MÍNIMO SUPERA AL MÁXIMO [!].\n";
         return 1;
     }
 
@@ -54,15 +71,14 @@ int main() {
     }
 
     try {
-        bloques.resize(static_cast<std::vector<int>::size_type>(totalBloques), bloqueLibre);
+        inicializarBloques(disco, static_cast<std::vector<int>::size_type>(totalBloques));
     } catch (const std::bad_alloc&) {
         std::cerr << "[!] ERROR: NO HAY MEMORIA SUFICIENTE PARA LOS BLOQUES [!].\n";
         return 1;
     }
 
-    const auto libres = std::count(bloques.cbegin(), bloques.cend(), bloqueLibre);
-    const auto ocupados = std::count_if(bloques.cbegin(), bloques.cend(),
-                                       [](int bloque) { return bloque > 0; });
+    const auto libres = contarBloquesLibres(bloques);
+    const auto ocupados = bloques.size() - libres;
 
     std::cout << "MECANISMO ELEGIDO: " << mecanismo << '\n';
     std::cout << "BLOQUES COMPLETOS: " << totalBloques << '\n';
