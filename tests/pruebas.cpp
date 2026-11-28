@@ -15,6 +15,11 @@ void comprobarDiscoIntacto(const Disco& disco, const Disco& anterior) {
         assert(actual.bloques == previo.bloques);
         assert(actual.bloqueInicial == previo.bloqueInicial);
         assert(actual.enlaces == previo.enlaces);
+        assert(actual.indice.has_value() == previo.indice.has_value());
+        if (previo.indice) {
+            assert(actual.indice->posicion == previo.indice->posicion);
+            assert(actual.indice->referencias == previo.indice->referencias);
+        }
     }
 }
 
@@ -73,6 +78,66 @@ void probarEnlazada() {
     comprobarCadena(disco.archivos.back(), {0, 2});
 }
 
+void comprobarIndice(const Disco& disco, std::size_t posicion,
+                     const std::vector<std::uint32_t>& referencias, std::size_t libres) {
+    const auto& archivo = disco.archivos.back();
+    assert(archivo.indice);
+    assert(archivo.indice->posicion == posicion);
+    assert(archivo.indice->referencias == referencias);
+    assert(archivo.bloques.size() == referencias.size() + 1);
+    assert(disco.bloques.at(posicion) == archivo.identificador);
+    for (const auto referencia : referencias) {
+        assert(disco.bloques.at(referencia) == archivo.identificador);
+    }
+    assert(contarBloquesLibres(disco.bloques) == libres);
+}
+
+void probarIndexada() {
+    using Resultado = ResultadoAsignacion;
+    Disco disco;
+    inicializarBloques(disco, kbPorMb / 4);
+    assert(asignarIndexada(disco, 1, 4, 4) == Resultado::exitosa);
+    comprobarIndice(disco, 0, {1}, 254);
+
+    inicializarBloques(disco, kbPorMb / 4);
+    assert(asignarIndexada(disco, 1, 5, 4) == Resultado::exitosa);
+    comprobarIndice(disco, 0, {1, 2}, 253);
+
+    const Archivo archivo7{7, 1, {1}, 1, {{1, finCadena}}};
+    const Archivo archivo8{8, 1, {3}};
+    disco = {{bloqueLibre, 7, bloqueLibre, 8, bloqueLibre}, {archivo7, archivo8}};
+    assert(asignarIndexada(disco, 1, 2, 1) == Resultado::exitosa);
+    comprobarIndice(disco, 0, {2, 4}, 0);
+    assert((disco.bloques == std::vector<int>{1, 7, 1, 8, 1}));
+
+    const Archivo archivo8Indexado{8, 1, {3, 4}, finCadena, {}, BloqueIndice{3, {4}}};
+    disco = {{bloqueLibre, 7, bloqueLibre, 8, 8}, {archivo7, archivo8Indexado}};
+    const Disco anterior = disco;
+    assert(asignarIndexada(disco, 1, 2, 1) == Resultado::espacioInsuficiente);
+    assert(asignarIndexada(disco, 8, 1, 1) == Resultado::archivoDuplicado);
+    assert(asignarIndexada(disco, 0, 1, 1) == Resultado::identificadorInvalido);
+    assert(asignarIndexada(disco, 1, 0, 1) == Resultado::tamanoInvalido);
+    assert(asignarIndexada(disco, 1, 1, 0) == Resultado::tamanoInvalido);
+    comprobarDiscoIntacto(disco, anterior);
+
+    inicializarBloques(disco, kbPorMb);
+    assert(asignarIndexada(disco, 1, 256, 1) == Resultado::exitosa);
+    std::vector<std::uint32_t> referencias;
+    for (std::uint32_t posicion = 1; posicion <= 256; ++posicion) {
+        referencias.push_back(posicion);
+    }
+    comprobarIndice(disco, 0, referencias, 767);
+
+    inicializarBloques(disco, kbPorMb);
+    const Disco vacio = disco;
+    assert(asignarIndexada(disco, 1, 257, 1) == Resultado::capacidadIndiceExcedida);
+    comprobarDiscoIntacto(disco, vacio);
+
+    const auto maximo = std::numeric_limits<long long>::max();
+    assert(asignarIndexada(disco, 1, maximo, maximo) == Resultado::exitosa);
+    comprobarIndice(disco, 0, {1}, 1022);
+}
+
 int main() {
     using Resultado = ResultadoAsignacion;
 
@@ -128,4 +193,5 @@ int main() {
     assert((disco.bloques == std::vector<int>{bloqueLibre, 1, 2, 2, 1, bloqueLibre, bloqueLibre}));
     assert((disco.archivos.back().bloques == std::vector<std::vector<int>::size_type>{2, 3}));
     probarEnlazada();
+    probarIndexada();
 }

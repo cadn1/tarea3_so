@@ -84,20 +84,30 @@ int main() {
     const long long tamanoGeneradoKb = distribucion(generador);
 
     int codigoSalida = 0;
-    const bool enlazada = mecanismo == "enlazada";
-    if (mecanismo == "contigua" || enlazada) {
+    {
+        const bool enlazada = mecanismo == "enlazada";
+        const bool indexada = mecanismo == "indexada";
         constexpr int idArchivo = 1;
-        const auto resultado = enlazada
-            ? asignarEnlazada(disco, idArchivo, tamanoGeneradoKb, bloqueKb)
-            : asignarContigua(disco, idArchivo, tamanoGeneradoKb, bloqueKb);
+        auto asignar = asignarContigua;
+        if (enlazada) {
+            asignar = asignarEnlazada;
+        } else if (indexada) {
+            asignar = asignarIndexada;
+        }
+        const auto resultado = asignar(disco, idArchivo, tamanoGeneradoKb, bloqueKb);
 
         if (resultado == ResultadoAsignacion::espacioInsuficiente) {
             if (enlazada) {
                 std::cerr << "[!] ERROR: ESPACIO INSUFICIENTE PARA LA CADENA [!].\n";
+            } else if (indexada) {
+                std::cerr << "[!] ERROR: ESPACIO INSUFICIENTE PARA EL ÍNDICE Y LOS DATOS [!].\n";
             } else {
                 std::cerr << "[!] ERROR: ESPACIO CONTIGUO INSUFICIENTE. SE REQUIEREN "
                           << calcularBloquesNecesarios(tamanoGeneradoKb, bloqueKb) << " BLOQUES [!].\n";
             }
+            codigoSalida = 1;
+        } else if (resultado == ResultadoAsignacion::capacidadIndiceExcedida) {
+            std::cerr << "[!] ERROR: EL ARCHIVO SUPERA LA CAPACIDAD DE UN BLOQUE ÍNDICE [!].\n";
             codigoSalida = 1;
         } else if (resultado == ResultadoAsignacion::fragmentacionExterna) {
             std::cerr << "[!] ERROR: FRAGMENTACIÓN EXTERNA. NO HAY UN TRAMO LIBRE DE "
@@ -118,6 +128,17 @@ int main() {
                     std::cout << bloque << " → ";
                 }
                 std::cout << "FIN\n";
+            } else if (indexada) {
+                const auto& indice = *archivo.indice;
+                std::cout << "BLOQUE ÍNDICE: " << indice.posicion << '\n'
+                          << "BLOQUES DE DATOS: [";
+                for (std::size_t entrada = 0; entrada < indice.referencias.size(); ++entrada) {
+                    if (entrada != 0) {
+                        std::cout << ", ";
+                    }
+                    std::cout << indice.referencias[entrada];
+                }
+                std::cout << "]\n";
             } else {
                 std::cout << "BLOQUE INICIAL: " << archivo.bloques.front() << '\n'
                           << "BLOQUE FINAL: " << archivo.bloques.back() << '\n';

@@ -119,3 +119,43 @@ ResultadoAsignacion asignarEnlazada(Disco& disco, int identificador,
     registrarArchivo(disco, std::move(archivo));
     return ResultadoAsignacion::exitosa;
 }
+
+ResultadoAsignacion asignarIndexada(Disco& disco, int identificador,
+                                    long long tamanoKb, long long bloqueKb) {
+    const auto validacion = validarArchivo(disco, identificador, tamanoKb, bloqueKb);
+    if (validacion != ResultadoAsignacion::exitosa) {
+        return validacion;
+    }
+
+    constexpr auto referenciasPorKb = 1024 / 4;
+    const auto datos = static_cast<unsigned long long>(
+        calcularBloquesNecesarios(tamanoKb, bloqueKb));
+    const auto capacidadIndice = static_cast<__uint128_t>(bloqueKb) * referenciasPorKb;
+    if (datos > capacidadIndice) {
+        return ResultadoAsignacion::capacidadIndiceExcedida;
+    }
+
+    const auto total = datos + 1;
+    if (total > contarBloquesLibres(disco.bloques)) {
+        return ResultadoAsignacion::espacioInsuficiente;
+    }
+
+    Archivo archivo{identificador, tamanoKb, {}};
+    constexpr auto referenciaMaxima = std::numeric_limits<std::uint32_t>::max();
+    for (std::vector<int>::size_type posicion = 0;
+         posicion < disco.bloques.size() && posicion <= referenciaMaxima &&
+         archivo.bloques.size() < total;
+         ++posicion) {
+        if (disco.bloques[posicion] == bloqueLibre) {
+            archivo.bloques.push_back(posicion);
+        }
+    }
+    if (archivo.bloques.size() < total) {
+        return ResultadoAsignacion::espacioInsuficiente;
+    }
+
+    archivo.indice = BloqueIndice{archivo.bloques.front(),
+                                  {archivo.bloques.cbegin() + 1, archivo.bloques.cend()}};
+    registrarArchivo(disco, std::move(archivo));
+    return ResultadoAsignacion::exitosa;
+}

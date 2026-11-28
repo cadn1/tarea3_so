@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -10,6 +11,12 @@ inline constexpr long long kbPorMb = 1024;
 inline constexpr int bloqueLibre = -1;
 using EnlaceBloque = std::uint32_t;
 inline constexpr EnlaceBloque finCadena = std::numeric_limits<EnlaceBloque>::max();
+
+struct BloqueIndice {
+    std::vector<int>::size_type posicion;
+    // Cada entrada de cuatro bytes apunta al bloque de datos en esa posición lógica.
+    std::vector<std::uint32_t> referencias;
+};
 
 struct Archivo {
     int identificador;
@@ -19,6 +26,7 @@ struct Archivo {
     EnlaceBloque bloqueInicial = finCadena;
     // Índice físico del bloque -> índice físico del siguiente, o finCadena.
     std::unordered_map<EnlaceBloque, EnlaceBloque> enlaces{};
+    std::optional<BloqueIndice> indice{};
 };
 
 struct Disco {
