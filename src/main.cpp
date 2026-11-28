@@ -37,11 +37,29 @@ int main() {
 
     const long long discoKb = discoMb * kbPorMb;
     const long long totalBloques = discoKb / bloqueKb;
+    if (totalBloques == 0) {
+        std::cerr << "[!] ERROR: EL DISCO NO TIENE BLOQUES COMPLETOS [!].\n";
+        return 1;
+    }
+
     constexpr int bloqueLibre = -1;
     std::vector<int> bloques;
 
     if (static_cast<unsigned long long>(totalBloques) > bloques.max_size()) {
         std::cerr << "[!] ERROR: HAY DEMASIADOS BLOQUES PARA EL VECTOR [!].\n";
+        return 1;
+    }
+
+    long long archivoMinKb;
+    long long archivoMaxKb;
+    if (!leerEnteroPositivo("TAMAÑO MÍNIMO DE ARCHIVO (KB):", archivoMinKb) ||
+        !leerEnteroPositivo("TAMAÑO MÁXIMO DE ARCHIVO (KB):", archivoMaxKb)) {
+        std::cerr << "[!] ERROR: INGRESA UN ENTERO POSITIVO [!].\n";
+        return 1;
+    }
+
+    if (archivoMinKb > archivoMaxKb) {
+        std::cerr << "[!] ERROR: EL TAMAÑO MÍNIMO SUPERA AL MÁXIMO [!].\n";
         return 1;
     }
 
