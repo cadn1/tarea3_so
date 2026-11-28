@@ -6,6 +6,25 @@
 #include <string>
 #include <vector>
 
+constexpr int bloqueLibre = -1;
+
+struct Archivo {
+    int identificador;
+    long long tamanoKb;
+    // Posiciones de los bloques asociados en el vector del disco.
+    std::vector<std::vector<int>::size_type> bloques;
+};
+
+struct Disco {
+    // Cada posición contiene bloqueLibre o el identificador del archivo propietario.
+    std::vector<int> bloques;
+    std::vector<Archivo> archivos;
+};
+
+std::vector<int>::size_type contarBloquesLibres(const std::vector<int>& bloques) {
+    return std::count(bloques.cbegin(), bloques.cend(), bloqueLibre);
+}
+
 bool leerEnteroPositivo(const char* mensaje, long long& valor) {
     std::cout << mensaje << std::endl;
 
@@ -42,8 +61,8 @@ int main() {
         return 1;
     }
 
-    constexpr int bloqueLibre = -1;
-    std::vector<int> bloques;
+    Disco disco;
+    auto& bloques = disco.bloques;
 
     if (static_cast<unsigned long long>(totalBloques) > bloques.max_size()) {
         std::cerr << "[!] ERROR: HAY DEMASIADOS BLOQUES PARA EL VECTOR [!].\n";
@@ -78,9 +97,8 @@ int main() {
         return 1;
     }
 
-    const auto libres = std::count(bloques.cbegin(), bloques.cend(), bloqueLibre);
-    const auto ocupados = std::count_if(bloques.cbegin(), bloques.cend(),
-                                       [](int bloque) { return bloque > 0; });
+    const auto libres = contarBloquesLibres(bloques);
+    const auto ocupados = bloques.size() - libres;
 
     std::cout << "MECANISMO ELEGIDO: " << mecanismo << '\n';
     std::cout << "BLOQUES COMPLETOS: " << totalBloques << '\n';
