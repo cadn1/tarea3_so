@@ -1,29 +1,10 @@
-#include <algorithm>
+#include "disco.h"
+
 #include <iostream>
 #include <limits>
 #include <new>
 #include <sstream>
 #include <string>
-#include <vector>
-
-constexpr int bloqueLibre = -1;
-
-struct Archivo {
-    int identificador;
-    long long tamanoKb;
-    // Posiciones de los bloques asociados en el vector del disco.
-    std::vector<std::vector<int>::size_type> bloques;
-};
-
-struct Disco {
-    // Cada posición contiene bloqueLibre o el identificador del archivo propietario.
-    std::vector<int> bloques;
-    std::vector<Archivo> archivos;
-};
-
-std::vector<int>::size_type contarBloquesLibres(const std::vector<int>& bloques) {
-    return std::count(bloques.cbegin(), bloques.cend(), bloqueLibre);
-}
 
 bool leerEnteroPositivo(const char* mensaje, long long& valor) {
     std::cout << mensaje << std::endl;
@@ -39,7 +20,6 @@ bool leerEnteroPositivo(const char* mensaje, long long& valor) {
 }
 
 int main() {
-    constexpr long long kbPorMb = 1024;
     long long discoMb;
     long long bloqueKb;
 
@@ -91,7 +71,7 @@ int main() {
     }
 
     try {
-        bloques.resize(static_cast<std::vector<int>::size_type>(totalBloques), bloqueLibre);
+        inicializarBloques(disco, static_cast<std::vector<int>::size_type>(totalBloques));
     } catch (const std::bad_alloc&) {
         std::cerr << "[!] ERROR: NO HAY MEMORIA SUFICIENTE PARA LOS BLOQUES [!].\n";
         return 1;
