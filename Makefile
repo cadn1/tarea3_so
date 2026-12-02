@@ -23,6 +23,10 @@ $(binarios_cpp): build/tests/%: tests/%.cpp tests/comprobaciones.h $(fuentes) $(
 	@mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) -UNDEBUG -Isrc $< $(fuentes) -o $@ $(LDLIBS)
 
-test-simulador: simulador_so
+build/tests/simulador_memoria: tests/simulador_memoria.cpp src/main.cpp $(fuentes) $(cabeceras)
+	@mkdir -p $(@D)
+	$(CXX) $(CXXFLAGS) -Isrc $< $(fuentes) -o $@ $(LDLIBS)
+
+test-simulador: simulador_so build/tests/simulador_memoria
 	@echo "[pruebas] simulador"
-	python3 tests/simulador.py ./simulador_so
+	python3 tests/simulador.py ./simulador_so ./build/tests/simulador_memoria

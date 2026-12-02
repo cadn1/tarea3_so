@@ -3,10 +3,10 @@ import subprocess
 import sys
 
 
-def ejecutar(entradas, timeout):
+def ejecutar(entradas, timeout, ejecutable=None):
     try:
         return subprocess.run(
-            [sys.argv[1]],
+            [ejecutable or sys.argv[1]],
             input="\n".join(entradas) + "\n",
             text=True,
             stdout=subprocess.PIPE,
@@ -30,9 +30,9 @@ def comprobarEntradaInvalida(nombre, entradas, mensaje):
 
 
 def comprobarCiclo(mecanismo, bloque, rango, archivos, motivo, ocupados,
-                   categoria="ESPACIO INSUFICIENTE"):
+                   categoria="ESPACIO INSUFICIENTE", ejecutable=None):
     entradas = ["1", str(bloque), str(rango[0]), str(rango[1]), mecanismo]
-    resultado = ejecutar(entradas, timeout=10)
+    resultado = ejecutar(entradas, timeout=10, ejecutable=ejecutable)
     nombre = f"ciclo {mecanismo}, bloque {bloque} KB, rango {rango}"
     partes = re.split(r"^TIEMPO TRANSCURRIDO: (\d+\.\d+) s$",
                       resultado.stdout, flags=re.MULTILINE)
@@ -190,6 +190,12 @@ def main():
                    "[!] ERROR: EL ARCHIVO SUPERA LA CAPACIDAD DE UN BLOQUE ÍNDICE [!].", 0,
                    categoria="LÍMITE DEL MECANISMO: CAPACIDAD DEL BLOQUE ÍNDICE")
     comprobarEliminacionesPeriodicas()
+    if len(sys.argv) > 2:
+        motivo = "MEMORIA INSUFICIENTE PARA ASIGNAR O REGISTRAR EL ARCHIVO"
+        comprobarCiclo("contigua", 512, (512, 512),
+                       [["BLOQUE INICIAL: 0", "BLOQUE FINAL: 0", "BLOQUES ASIGNADOS: 1"]],
+                       f"[!] ERROR: {motivo} [!].", 1, categoria=motivo,
+                       ejecutable=sys.argv[2])
 
 
 if __name__ == "__main__":

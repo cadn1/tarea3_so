@@ -203,7 +203,14 @@ int main() {
         }
         const int idArchivo = static_cast<int>(siguienteId);
         const long long tamanoGeneradoKb = distribucion(generador);
-        const auto resultado = asignar(disco, idArchivo, tamanoGeneradoKb, bloqueKb);
+        ResultadoAsignacion resultado;
+        try {
+            resultado = asignar(disco, idArchivo, tamanoGeneradoKb, bloqueKb);
+        } catch (const std::bad_alloc&) {
+            motivoFinal = "MEMORIA INSUFICIENTE PARA ASIGNAR O REGISTRAR EL ARCHIVO";
+            std::cerr << "[!] ERROR: " << motivoFinal << " [!].\n";
+            break;
+        }
 
         if (resultado == ResultadoAsignacion::espacioInsuficiente) {
             motivoFinal = "ESPACIO INSUFICIENTE";
