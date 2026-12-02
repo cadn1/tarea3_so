@@ -157,3 +157,8 @@ Las pruebas C++ cubren disco, los tres mecanismos, eliminación y reutilización
 - Las pruebas de integración esperan los intervalos reales. Los tiempos impresos pueden variar ligeramente por la planificación del sistema operativo.
 - El mecanismo indexado usa un solo bloque índice por archivo. Los enlaces y las referencias tienen un ancho de 32 bits.
 - Solo se contabilizan bloques completos. Si sobra espacio al dividir el disco en bloques, ese resto queda fuera de la simulación.
+
+## Autores
+
+- Juan Pablo Manríquez
+- Cristóbal Deck
