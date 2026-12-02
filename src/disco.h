@@ -37,5 +37,6 @@ struct Disco {
 
 void inicializarBloques(Disco& disco, std::vector<int>::size_type totalBloques);
 std::vector<int>::size_type contarBloquesLibres(const std::vector<int>& bloques);
+bool eliminarArchivo(Disco& disco, int identificador);
 
 #endif

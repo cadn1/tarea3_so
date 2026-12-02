@@ -60,6 +60,38 @@ def comprobarCiclo(mecanismo, bloque, rango, archivos, motivo, ocupados):
     print(f"{nombre}: creaciones y fallo en {tiempos} s (código 1)")
 
 
+def comprobarEliminacionesPeriodicas():
+    resultado = ejecutar(["1", "64", "64", "64", "contigua"], timeout=46)
+    salida = resultado.stdout
+    nombre = "eliminaciones periódicas"
+    creaciones = [float(tiempo) for tiempo in re.findall(
+        r"^TIEMPO TRANSCURRIDO: (\d+\.\d+) s$", salida, re.MULTILINE)]
+    eliminaciones = [float(tiempo) for tiempo in re.findall(
+        r"^TIEMPO DE ELIMINACIÓN: (\d+\.\d+) s$", salida, re.MULTILINE)]
+    exigir(resultado.returncode == 1 and len(creaciones) == 19 and len(eliminaciones) == 2
+           and all(abs(real - previsto) <= 0.75
+                   for real, previsto in zip(creaciones, range(2, 39, 2)))
+           and all(abs(real - previsto) <= 0.75
+                   for real, previsto in zip(eliminaciones, [30, 35])), nombre, resultado)
+
+    eventos = re.findall(r"^ID DEL ARCHIVO( ELIMINADO)?: (\d+)$", salida, re.MULTILINE)
+    activos = set()
+    siguiente = 1
+    for eliminacion, valor in eventos:
+        identificador = int(valor)
+        if eliminacion:
+            exigir(identificador in activos, nombre, resultado)
+            activos.remove(identificador)
+        else:
+            exigir(identificador == siguiente, nombre, resultado)
+            activos.add(identificador)
+            siguiente += 1
+    exigir(siguiente == 19 and len(activos) == 16
+           and "ARCHIVOS CREADOS: 18" in salida.splitlines()
+           and "ARCHIVOS ELIMINADOS: 2" in salida.splitlines(), nombre, resultado)
+    print(f"{nombre}: eliminaciones en {eliminaciones} s y creaciones cada 2 s")
+
+
 def main():
     entero_invalido = "[!] ERROR: INGRESA UN ENTERO POSITIVO [!]."
     comprobarEntradaInvalida("disco no numérico", ["abc"], entero_invalido)
@@ -86,6 +118,7 @@ def main():
     comprobarCiclo("contigua", 1024, (5, 11),
                    [["BLOQUE INICIAL: 0", "BLOQUE FINAL: 0", "BLOQUES ASIGNADOS: 1"]],
                    "[!] ERROR: ESPACIO CONTIGUO INSUFICIENTE. SE REQUIEREN 1 BLOQUES [!].", 1)
+    comprobarEliminacionesPeriodicas()
 
 
 if __name__ == "__main__":

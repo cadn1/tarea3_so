@@ -94,20 +94,46 @@ int main() {
     }
 
     using Reloj = std::chrono::steady_clock;
-    constexpr std::chrono::seconds intervalo{2};
+    constexpr std::chrono::seconds intervaloCreacion{2};
+    constexpr std::chrono::seconds inicioEliminacion{30};
+    constexpr std::chrono::seconds intervaloEliminacion{5};
     const auto inicio = Reloj::now();
-    auto proximoIntento = inicio + intervalo;
+    auto proximaCreacion = inicio + intervaloCreacion;
+    auto proximaEliminacion = inicio + inicioEliminacion;
+    unsigned int siguienteId = 1;
+    unsigned int archivosCreados = 0;
+    unsigned int archivosEliminados = 0;
     for (;;) {
-        std::this_thread::sleep_until(proximoIntento);
+        if (proximaEliminacion <= proximaCreacion) {
+            std::this_thread::sleep_until(proximaEliminacion);
+            proximaEliminacion += intervaloEliminacion;
+            if (disco.archivos.empty()) {
+                continue;
+            }
+
+            std::uniform_int_distribution<std::size_t> elegirArchivo(0, disco.archivos.size() - 1);
+            const int idEliminado = disco.archivos[elegirArchivo(generador)].identificador;
+            if (eliminarArchivo(disco, idEliminado)) {
+                ++archivosEliminados;
+                const std::chrono::duration<double> transcurrido = Reloj::now() - inicio;
+                std::cout << std::fixed << std::setprecision(3)
+                          << "TIEMPO DE ELIMINACIÓN: " << transcurrido.count() << " s\n"
+                          << "ID DEL ARCHIVO ELIMINADO: " << idEliminado << std::endl;
+            }
+            continue;
+        }
+
+        std::this_thread::sleep_until(proximaCreacion);
+        proximaCreacion += intervaloCreacion;
         const std::chrono::duration<double> transcurrido = Reloj::now() - inicio;
         std::cout << std::fixed << std::setprecision(3)
                   << "TIEMPO TRANSCURRIDO: " << transcurrido.count() << " s\n";
 
-        if (disco.archivos.size() >= std::numeric_limits<int>::max()) {
+        if (siguienteId > static_cast<unsigned int>(std::numeric_limits<int>::max())) {
             std::cerr << "[!] ERROR: SE AGOTARON LOS IDENTIFICADORES DE ARCHIVO [!].\n";
             break;
         }
-        const int idArchivo = static_cast<int>(disco.archivos.size()) + 1;
+        const int idArchivo = static_cast<int>(siguienteId);
         const long long tamanoGeneradoKb = distribucion(generador);
         const auto resultado = asignar(disco, idArchivo, tamanoGeneradoKb, bloqueKb);
 
@@ -139,6 +165,8 @@ int main() {
             break;
         }
 
+        ++siguienteId;
+        ++archivosCreados;
         const auto& archivo = disco.archivos.back();
         std::cout << "ID DEL ARCHIVO: " << idArchivo << '\n'
                   << "TAMAÑO DEL ARCHIVO: " << tamanoGeneradoKb << " KB\n";
@@ -167,7 +195,6 @@ int main() {
         }
         std::cout << "BLOQUES ASIGNADOS: " << archivo.bloques.size() << '\n';
         std::cout << std::flush;
-        proximoIntento += intervalo;
     }
 
     const auto libres = contarBloquesLibres(bloques);
@@ -176,7 +203,8 @@ int main() {
     std::cout << "MECANISMO ELEGIDO: " << mecanismo << '\n';
     std::cout << "RANGO DE TAMAÑOS DE ARCHIVO: " << archivoMinKb << " a " << archivoMaxKb << " KB\n";
     std::cout << "BLOQUES COMPLETOS: " << totalBloques << '\n';
-    std::cout << "ARCHIVOS CREADOS: " << disco.archivos.size() << '\n';
+    std::cout << "ARCHIVOS CREADOS: " << archivosCreados << '\n';
+    std::cout << "ARCHIVOS ELIMINADOS: " << archivosEliminados << '\n';
     std::cout << "BLOQUES LIBRES: " << libres << '\n';
     std::cout << "BLOQUES OCUPADOS: " << ocupados << '\n';
     return 1;

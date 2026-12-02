@@ -8,7 +8,7 @@ cabeceras = src/disco.h src/asignacion.h
 simulador_so: src/main.cpp $(fuentes) $(cabeceras)
 	$(CXX) $(CXXFLAGS) src/main.cpp $(fuentes) -o $@ $(LDLIBS)
 
-grupos_cpp = disco contigua enlazada indexada
+grupos_cpp = disco contigua enlazada indexada eliminacion
 objetivos_cpp = $(addprefix test-,$(grupos_cpp))
 binarios_cpp = $(addprefix build/tests/,$(grupos_cpp))
 
