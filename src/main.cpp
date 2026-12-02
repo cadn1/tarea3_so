@@ -1,10 +1,14 @@
-#include "disco.h"
+#include "asignacion.h"
 
+#include <chrono>
+#include <iomanip>
 #include <iostream>
 #include <limits>
 #include <new>
+#include <random>
 #include <sstream>
 #include <string>
+#include <thread>
 
 bool leerEnteroPositivo(const char* mensaje, long long& valor) {
     std::cout << mensaje << std::endl;
@@ -77,12 +81,103 @@ int main() {
         return 1;
     }
 
+    std::random_device semilla;
+    std::mt19937 generador(semilla());
+    std::uniform_int_distribution<long long> distribucion(archivoMinKb, archivoMaxKb);
+    const bool enlazada = mecanismo == "enlazada";
+    const bool indexada = mecanismo == "indexada";
+    auto asignar = asignarContigua;
+    if (enlazada) {
+        asignar = asignarEnlazada;
+    } else if (indexada) {
+        asignar = asignarIndexada;
+    }
+
+    using Reloj = std::chrono::steady_clock;
+    constexpr std::chrono::seconds intervalo{2};
+    const auto inicio = Reloj::now();
+    auto proximoIntento = inicio + intervalo;
+    for (;;) {
+        std::this_thread::sleep_until(proximoIntento);
+        const std::chrono::duration<double> transcurrido = Reloj::now() - inicio;
+        std::cout << std::fixed << std::setprecision(3)
+                  << "TIEMPO TRANSCURRIDO: " << transcurrido.count() << " s\n";
+
+        if (disco.archivos.size() >= std::numeric_limits<int>::max()) {
+            std::cerr << "[!] ERROR: SE AGOTARON LOS IDENTIFICADORES DE ARCHIVO [!].\n";
+            break;
+        }
+        const int idArchivo = static_cast<int>(disco.archivos.size()) + 1;
+        const long long tamanoGeneradoKb = distribucion(generador);
+        const auto resultado = asignar(disco, idArchivo, tamanoGeneradoKb, bloqueKb);
+
+        if (resultado == ResultadoAsignacion::espacioInsuficiente) {
+            if (enlazada) {
+                std::cerr << "[!] ERROR: ESPACIO INSUFICIENTE PARA LA CADENA [!].\n";
+            } else if (indexada) {
+                std::cerr << "[!] ERROR: ESPACIO INSUFICIENTE PARA EL ÍNDICE Y LOS DATOS [!].\n";
+            } else {
+                std::cerr << "[!] ERROR: ESPACIO CONTIGUO INSUFICIENTE. SE REQUIEREN "
+                          << calcularBloquesNecesarios(tamanoGeneradoKb, bloqueKb) << " BLOQUES [!].\n";
+            }
+            break;
+        } else if (resultado == ResultadoAsignacion::capacidadIndiceExcedida) {
+            std::cerr << "[!] ERROR: EL ARCHIVO SUPERA LA CAPACIDAD DE UN BLOQUE ÍNDICE [!].\n";
+            break;
+        } else if (resultado == ResultadoAsignacion::fragmentacionExterna) {
+            std::cerr << "[!] ERROR: FRAGMENTACIÓN EXTERNA. NO HAY UN TRAMO LIBRE DE "
+                      << calcularBloquesNecesarios(tamanoGeneradoKb, bloqueKb) << " BLOQUES CONSECUTIVOS [!].\n";
+            break;
+        } else if (resultado == ResultadoAsignacion::identificadorInvalido) {
+            std::cerr << "[!] ERROR: IDENTIFICADOR DE ARCHIVO INVÁLIDO [!].\n";
+            break;
+        } else if (resultado == ResultadoAsignacion::archivoDuplicado) {
+            std::cerr << "[!] ERROR: IDENTIFICADOR DE ARCHIVO DUPLICADO [!].\n";
+            break;
+        } else if (resultado == ResultadoAsignacion::tamanoInvalido) {
+            std::cerr << "[!] ERROR: TAMAÑO DE ARCHIVO O BLOQUE INVÁLIDO [!].\n";
+            break;
+        }
+
+        const auto& archivo = disco.archivos.back();
+        std::cout << "ID DEL ARCHIVO: " << idArchivo << '\n'
+                  << "TAMAÑO DEL ARCHIVO: " << tamanoGeneradoKb << " KB\n";
+        if (enlazada) {
+            std::cout << "BLOQUE INICIAL: " << archivo.bloqueInicial << '\n'
+                      << "CADENA ASIGNADA: ";
+            for (auto bloque = archivo.bloqueInicial; bloque != finCadena;
+                 bloque = archivo.enlaces.at(bloque)) {
+                std::cout << bloque << " → ";
+            }
+            std::cout << "FIN\n";
+        } else if (indexada) {
+            const auto& indice = *archivo.indice;
+            std::cout << "BLOQUE ÍNDICE: " << indice.posicion << '\n'
+                      << "BLOQUES DE DATOS: [";
+            for (std::size_t entrada = 0; entrada < indice.referencias.size(); ++entrada) {
+                if (entrada != 0) {
+                    std::cout << ", ";
+                }
+                std::cout << indice.referencias[entrada];
+            }
+            std::cout << "]\n";
+        } else {
+            std::cout << "BLOQUE INICIAL: " << archivo.bloques.front() << '\n'
+                      << "BLOQUE FINAL: " << archivo.bloques.back() << '\n';
+        }
+        std::cout << "BLOQUES ASIGNADOS: " << archivo.bloques.size() << '\n';
+        std::cout << std::flush;
+        proximoIntento += intervalo;
+    }
+
     const auto libres = contarBloquesLibres(bloques);
     const auto ocupados = bloques.size() - libres;
 
     std::cout << "MECANISMO ELEGIDO: " << mecanismo << '\n';
+    std::cout << "RANGO DE TAMAÑOS DE ARCHIVO: " << archivoMinKb << " a " << archivoMaxKb << " KB\n";
     std::cout << "BLOQUES COMPLETOS: " << totalBloques << '\n';
+    std::cout << "ARCHIVOS CREADOS: " << disco.archivos.size() << '\n';
     std::cout << "BLOQUES LIBRES: " << libres << '\n';
     std::cout << "BLOQUES OCUPADOS: " << ocupados << '\n';
-    return 0;
+    return 1;
 }

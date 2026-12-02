@@ -9,12 +9,17 @@ enum class ResultadoAsignacion {
     archivoDuplicado,
     tamanoInvalido,
     espacioInsuficiente,
-    fragmentacionExterna
+    fragmentacionExterna,
+    capacidadIndiceExcedida
 };
 
 // Devuelve cero si alguno de los tamaños no es positivo.
 long long calcularBloquesNecesarios(long long tamanoKb, long long bloqueKb);
 ResultadoAsignacion asignarContigua(Disco& disco, int identificador,
+                                    long long tamanoKb, long long bloqueKb);
+ResultadoAsignacion asignarEnlazada(Disco& disco, int identificador,
+                                    long long tamanoKb, long long bloqueKb);
+ResultadoAsignacion asignarIndexada(Disco& disco, int identificador,
                                     long long tamanoKb, long long bloqueKb);
 
 #endif
