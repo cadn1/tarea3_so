@@ -10,7 +10,8 @@ enum class ResultadoAsignacion {
     tamanoInvalido,
     espacioInsuficiente,
     fragmentacionExterna,
-    capacidadIndiceExcedida
+    capacidadIndiceExcedida,
+    limiteDeReferencias
 };
 
 // Devuelve cero si alguno de los tamaños no es positivo.

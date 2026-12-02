@@ -1,5 +1,8 @@
+#include "acceso.h"
 #include "asignacion.h"
+#include "estadisticas.h"
 
+#include <algorithm>
 #include <chrono>
 #include <iomanip>
 #include <iostream>
@@ -21,6 +24,27 @@ bool leerEnteroPositivo(const char* mensaje, long long& valor) {
     std::istringstream entrada(linea); // VERIFICAR QUE SEA ENTERO POSITIVO (3 CONDICIONES)
     char sobrante;
     return (entrada >> valor) && valor > 0 && !(entrada >> sobrante);
+}
+
+std::string mostrarBytes(PosicionBytes valor) {
+    std::string texto;
+    do {
+        texto.push_back(static_cast<char>('0' + valor % 10));
+        valor /= 10;
+    } while (valor > 0);
+    std::reverse(texto.begin(), texto.end());
+    return texto;
+}
+
+void mostrarFragmentacion(const EstadisticasDisco& estadisticas, bool contigua) {
+    std::cout << std::fixed << std::setprecision(3)
+              << "FRAGMENTACIÓN EXTERNA ACTUAL: " << estadisticas.fragmentacionExterna << " %\n"
+              << "MAYOR TRAMO LIBRE: " << estadisticas.mayorTramoLibre << " BLOQUES\n";
+    if (contigua) {
+        std::cout << "ASIGNACIÓN CONTIGUA: EL ARCHIVO DEBE CABER EN UN SOLO TRAMO LIBRE.\n";
+    } else {
+        std::cout << "DISPERSIÓN DEL ESPACIO LIBRE: EL MECANISMO ADMITE BLOQUES NO CONSECUTIVOS.\n";
+    }
 }
 
 int main() {
@@ -94,24 +118,102 @@ int main() {
     }
 
     using Reloj = std::chrono::steady_clock;
-    constexpr std::chrono::seconds intervalo{2};
+    constexpr std::chrono::seconds intervaloCreacion{2};
+    constexpr std::chrono::seconds inicioEliminacion{30};
+    constexpr std::chrono::seconds intervaloEliminacion{5};
+    constexpr std::chrono::seconds inicioAcceso{30};
+    constexpr std::chrono::seconds intervaloAcceso{5};
     const auto inicio = Reloj::now();
-    auto proximoIntento = inicio + intervalo;
+    auto proximaCreacion = inicio + intervaloCreacion;
+    auto proximaEliminacion = inicio + inicioEliminacion;
+    auto proximoAcceso = inicio + inicioAcceso;
+    unsigned int siguienteId = 1;
+    unsigned int archivosCreados = 0;
+    unsigned int archivosEliminados = 0;
+    std::uint64_t operacionesAcceso = 0;
+    std::uint64_t accesosBloques = 0;
+    auto estadisticas = medirDisco(bloques);
+    double fragmentacionMaxima = estadisticas.fragmentacionExterna;
+    const char* motivoFinal = "IDENTIFICADORES DE ARCHIVO AGOTADOS";
     for (;;) {
-        std::this_thread::sleep_until(proximoIntento);
+        // En un empate se procesa eliminación, acceso y creación, en ese orden.
+        if (proximaEliminacion <= proximaCreacion && proximaEliminacion <= proximoAcceso) {
+            std::this_thread::sleep_until(proximaEliminacion);
+            proximaEliminacion += intervaloEliminacion;
+            if (disco.archivos.empty()) {
+                continue;
+            }
+
+            std::uniform_int_distribution<std::size_t> elegirArchivo(0, disco.archivos.size() - 1);
+            const int idEliminado = disco.archivos[elegirArchivo(generador)].identificador;
+            if (eliminarArchivo(disco, idEliminado)) {
+                ++archivosEliminados;
+                const std::chrono::duration<double> transcurrido = Reloj::now() - inicio;
+                std::cout << std::fixed << std::setprecision(3)
+                          << "TIEMPO DE ELIMINACIÓN: " << transcurrido.count() << " s\n"
+                          << "ID DEL ARCHIVO ELIMINADO: " << idEliminado << '\n';
+                estadisticas = medirDisco(bloques);
+                fragmentacionMaxima = std::max(fragmentacionMaxima, estadisticas.fragmentacionExterna);
+                mostrarFragmentacion(estadisticas, !enlazada && !indexada);
+                std::cout << std::flush;
+            }
+            continue;
+        }
+
+        if (proximoAcceso <= proximaCreacion) {
+            std::this_thread::sleep_until(proximoAcceso);
+            proximoAcceso += intervaloAcceso;
+            if (disco.archivos.empty()) {
+                continue;
+            }
+
+            std::uniform_int_distribution<std::size_t> elegirArchivo(0, disco.archivos.size() - 1);
+            const auto& archivo = disco.archivos[elegirArchivo(generador)];
+            // Cada KB tiene la misma cantidad de bytes, incluso para archivos muy grandes.
+            std::uniform_int_distribution<long long> elegirKb(0, archivo.tamanoKb - 1);
+            std::uniform_int_distribution<int> elegirByte(0, bytesPorKb - 1);
+            const auto posicion = static_cast<PosicionBytes>(elegirKb(generador)) * bytesPorKb
+                                + elegirByte(generador);
+            const auto acceso = accederArchivo(archivo, posicion, bloqueKb);
+            if (acceso) {
+                ++operacionesAcceso;
+                accesosBloques += acceso->accesos;
+                const std::chrono::duration<double> transcurrido = Reloj::now() - inicio;
+                std::cout << std::fixed << std::setprecision(3)
+                          << "TIEMPO DE ACCESO: " << transcurrido.count() << " s\n"
+                          << "ID DEL ARCHIVO ACCEDIDO: " << archivo.identificador << '\n'
+                          << "POSICIÓN LÓGICA: " << mostrarBytes(posicion) << " bytes\n"
+                          << "BLOQUE LÓGICO: " << acceso->bloqueLogico << '\n'
+                          << "DESPLAZAMIENTO: " << mostrarBytes(acceso->desplazamiento) << " bytes\n"
+                          << "BLOQUE FÍSICO: " << acceso->bloqueFisico << '\n'
+                          << "ACCESOS A BLOQUES: " << acceso->accesos << std::endl;
+            }
+            continue;
+        }
+
+        std::this_thread::sleep_until(proximaCreacion);
+        proximaCreacion += intervaloCreacion;
         const std::chrono::duration<double> transcurrido = Reloj::now() - inicio;
         std::cout << std::fixed << std::setprecision(3)
                   << "TIEMPO TRANSCURRIDO: " << transcurrido.count() << " s\n";
 
-        if (disco.archivos.size() >= std::numeric_limits<int>::max()) {
+        if (siguienteId > static_cast<unsigned int>(std::numeric_limits<int>::max())) {
             std::cerr << "[!] ERROR: SE AGOTARON LOS IDENTIFICADORES DE ARCHIVO [!].\n";
             break;
         }
-        const int idArchivo = static_cast<int>(disco.archivos.size()) + 1;
+        const int idArchivo = static_cast<int>(siguienteId);
         const long long tamanoGeneradoKb = distribucion(generador);
-        const auto resultado = asignar(disco, idArchivo, tamanoGeneradoKb, bloqueKb);
+        ResultadoAsignacion resultado;
+        try {
+            resultado = asignar(disco, idArchivo, tamanoGeneradoKb, bloqueKb);
+        } catch (const std::bad_alloc&) {
+            motivoFinal = "MEMORIA INSUFICIENTE PARA ASIGNAR O REGISTRAR EL ARCHIVO";
+            std::cerr << "[!] ERROR: " << motivoFinal << " [!].\n";
+            break;
+        }
 
         if (resultado == ResultadoAsignacion::espacioInsuficiente) {
+            motivoFinal = "ESPACIO INSUFICIENTE";
             if (enlazada) {
                 std::cerr << "[!] ERROR: ESPACIO INSUFICIENTE PARA LA CADENA [!].\n";
             } else if (indexada) {
@@ -122,23 +224,34 @@ int main() {
             }
             break;
         } else if (resultado == ResultadoAsignacion::capacidadIndiceExcedida) {
+            motivoFinal = "LÍMITE DEL MECANISMO: CAPACIDAD DEL BLOQUE ÍNDICE";
             std::cerr << "[!] ERROR: EL ARCHIVO SUPERA LA CAPACIDAD DE UN BLOQUE ÍNDICE [!].\n";
             break;
+        } else if (resultado == ResultadoAsignacion::limiteDeReferencias) {
+            motivoFinal = "LÍMITE DEL MECANISMO: BLOQUES NO REFERENCIABLES";
+            std::cerr << "[!] ERROR: NO HAY SUFICIENTES BLOQUES LIBRES REFERENCIABLES [!].\n";
+            break;
         } else if (resultado == ResultadoAsignacion::fragmentacionExterna) {
+            motivoFinal = "FRAGMENTACIÓN EXTERNA: ESPACIO LIBRE SUFICIENTE, TRAMO CONTIGUO INSUFICIENTE";
             std::cerr << "[!] ERROR: FRAGMENTACIÓN EXTERNA. NO HAY UN TRAMO LIBRE DE "
                       << calcularBloquesNecesarios(tamanoGeneradoKb, bloqueKb) << " BLOQUES CONSECUTIVOS [!].\n";
             break;
         } else if (resultado == ResultadoAsignacion::identificadorInvalido) {
+            motivoFinal = "IDENTIFICADOR DE ARCHIVO INVÁLIDO";
             std::cerr << "[!] ERROR: IDENTIFICADOR DE ARCHIVO INVÁLIDO [!].\n";
             break;
         } else if (resultado == ResultadoAsignacion::archivoDuplicado) {
+            motivoFinal = "IDENTIFICADOR DE ARCHIVO DUPLICADO";
             std::cerr << "[!] ERROR: IDENTIFICADOR DE ARCHIVO DUPLICADO [!].\n";
             break;
         } else if (resultado == ResultadoAsignacion::tamanoInvalido) {
+            motivoFinal = "TAMAÑO DE ARCHIVO O BLOQUE INVÁLIDO";
             std::cerr << "[!] ERROR: TAMAÑO DE ARCHIVO O BLOQUE INVÁLIDO [!].\n";
             break;
         }
 
+        ++siguienteId;
+        ++archivosCreados;
         const auto& archivo = disco.archivos.back();
         std::cout << "ID DEL ARCHIVO: " << idArchivo << '\n'
                   << "TAMAÑO DEL ARCHIVO: " << tamanoGeneradoKb << " KB\n";
@@ -166,18 +279,33 @@ int main() {
                       << "BLOQUE FINAL: " << archivo.bloques.back() << '\n';
         }
         std::cout << "BLOQUES ASIGNADOS: " << archivo.bloques.size() << '\n';
+        estadisticas = medirDisco(bloques);
+        fragmentacionMaxima = std::max(fragmentacionMaxima, estadisticas.fragmentacionExterna);
+        mostrarFragmentacion(estadisticas, !enlazada && !indexada);
         std::cout << std::flush;
-        proximoIntento += intervalo;
     }
 
-    const auto libres = contarBloquesLibres(bloques);
-    const auto ocupados = bloques.size() - libres;
-
+    const std::chrono::duration<double> tiempoTotal = Reloj::now() - inicio;
+    std::cout << std::fixed << std::setprecision(3);
+    std::cout << "MOTIVO DE FINALIZACIÓN: " << motivoFinal << '\n';
     std::cout << "MECANISMO ELEGIDO: " << mecanismo << '\n';
+    std::cout << "TIEMPO TOTAL DE SIMULACIÓN: " << tiempoTotal.count() << " s\n";
     std::cout << "RANGO DE TAMAÑOS DE ARCHIVO: " << archivoMinKb << " a " << archivoMaxKb << " KB\n";
     std::cout << "BLOQUES COMPLETOS: " << totalBloques << '\n';
-    std::cout << "ARCHIVOS CREADOS: " << disco.archivos.size() << '\n';
-    std::cout << "BLOQUES LIBRES: " << libres << '\n';
-    std::cout << "BLOQUES OCUPADOS: " << ocupados << '\n';
+    std::cout << "ARCHIVOS CREADOS: " << archivosCreados << '\n';
+    std::cout << "ARCHIVOS ELIMINADOS: " << archivosEliminados << '\n';
+    std::cout << "ARCHIVOS EXISTENTES: " << disco.archivos.size() << '\n';
+    std::cout << "OPERACIONES DE ACCESO: " << operacionesAcceso << '\n';
+    std::cout << "TOTAL DE ACCESOS A BLOQUES: " << accesosBloques << '\n';
+    std::cout << "PROMEDIO DE ACCESOS A BLOQUES POR OPERACIÓN: "
+              << calcularPromedioAccesos(accesosBloques, operacionesAcceso) << '\n';
+    if (operacionesAcceso == 0) {
+        std::cout << "NO HUBO ACCESOS A ARCHIVOS.\n";
+    }
+    std::cout << "BLOQUES LIBRES: " << estadisticas.libres << '\n';
+    std::cout << "BLOQUES OCUPADOS: " << estadisticas.ocupados << '\n';
+    std::cout << "UTILIZACIÓN DEL DISCO: " << estadisticas.utilizacion << " %\n";
+    std::cout << "FRAGMENTACIÓN EXTERNA FINAL: " << estadisticas.fragmentacionExterna << " %\n";
+    std::cout << "FRAGMENTACIÓN EXTERNA MÁXIMA: " << fragmentacionMaxima << " %\n";
     return 1;
 }

@@ -87,13 +87,14 @@ ResultadoAsignacion asignarEnlazada(Disco& disco, int identificador,
     }
 
     // El compilador del proyecto permite ampliar antes de multiplicar por 1024.
-    constexpr auto bytesPorKb = 1024;
-    constexpr auto bytesPorEnlace = 4;
     const auto bytesArchivo = static_cast<__uint128_t>(tamanoKb) * bytesPorKb;
-    const auto capacidadUtil = static_cast<__uint128_t>(bloqueKb) * bytesPorKb - bytesPorEnlace;
+    const auto capacidadUtil = static_cast<__uint128_t>(bloqueKb) * bytesPorKb - bytesPorPuntero;
     const auto necesarios = bytesArchivo / capacidadUtil + (bytesArchivo % capacidadUtil != 0);
-    if (necesarios > finCadena || necesarios > contarBloquesLibres(disco.bloques)) {
+    if (necesarios > contarBloquesLibres(disco.bloques)) {
         return ResultadoAsignacion::espacioInsuficiente;
+    }
+    if (necesarios > finCadena) {
+        return ResultadoAsignacion::limiteDeReferencias;
     }
 
     Archivo archivo{identificador, tamanoKb, {}};
@@ -105,7 +106,7 @@ ResultadoAsignacion asignarEnlazada(Disco& disco, int identificador,
         }
     }
     if (archivo.bloques.size() < necesarios) {
-        return ResultadoAsignacion::espacioInsuficiente;
+        return ResultadoAsignacion::limiteDeReferencias;
     }
 
     archivo.bloqueInicial = static_cast<EnlaceBloque>(archivo.bloques.front());
@@ -127,7 +128,7 @@ ResultadoAsignacion asignarIndexada(Disco& disco, int identificador,
         return validacion;
     }
 
-    constexpr auto referenciasPorKb = 1024 / 4;
+    constexpr auto referenciasPorKb = bytesPorKb / bytesPorPuntero;
     const auto datos = static_cast<unsigned long long>(
         calcularBloquesNecesarios(tamanoKb, bloqueKb));
     const auto capacidadIndice = static_cast<__uint128_t>(bloqueKb) * referenciasPorKb;
@@ -151,7 +152,7 @@ ResultadoAsignacion asignarIndexada(Disco& disco, int identificador,
         }
     }
     if (archivo.bloques.size() < total) {
-        return ResultadoAsignacion::espacioInsuficiente;
+        return ResultadoAsignacion::limiteDeReferencias;
     }
 
     archivo.indice = BloqueIndice{archivo.bloques.front(),
