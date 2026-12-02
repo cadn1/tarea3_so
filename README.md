@@ -158,6 +158,10 @@ Las pruebas C++ cubren disco, los tres mecanismos, eliminación y reutilización
 - El mecanismo indexado usa un solo bloque índice por archivo. Los enlaces y las referencias tienen un ancho de 32 bits.
 - Solo se contabilizan bloques completos. Si sobra espacio al dividir el disco en bloques, ese resto queda fuera de la simulación.
 
+## Video de funcionamiento
+
+[Video demostrativo de la Tarea 3](https://drive.google.com/drive/u/1/folders/1uBWWCyPvhCa8zrtRWtWCeKNvuEj87X23)
+
 ## Autores
 
 - Juan Pablo Manríquez
