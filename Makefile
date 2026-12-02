@@ -2,13 +2,13 @@ CXX = g++
 CXXFLAGS = -Wall -Wextra -std=c++17
 LDLIBS = -lpthread
 
-fuentes = src/disco.cpp src/asignacion.cpp src/acceso.cpp
-cabeceras = src/disco.h src/asignacion.h src/acceso.h
+fuentes = src/disco.cpp src/asignacion.cpp src/acceso.cpp src/estadisticas.cpp
+cabeceras = src/disco.h src/asignacion.h src/acceso.h src/estadisticas.h
 
 simulador_so: src/main.cpp $(fuentes) $(cabeceras)
 	$(CXX) $(CXXFLAGS) src/main.cpp $(fuentes) -o $@ $(LDLIBS)
 
-grupos_cpp = disco contigua enlazada indexada eliminacion acceso
+grupos_cpp = disco contigua enlazada indexada eliminacion acceso estadisticas
 objetivos_cpp = $(addprefix test-,$(grupos_cpp))
 binarios_cpp = $(addprefix build/tests/,$(grupos_cpp))
 
