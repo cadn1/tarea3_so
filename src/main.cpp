@@ -47,7 +47,12 @@ void mostrarFragmentacion(const EstadisticasDisco& estadisticas, bool contigua) 
     }
 }
 
+void mostrarEncabezado(const char* titulo) {
+    std::cout << "\n=== " << titulo << " ===\n\n";
+}
+
 int main() {
+    mostrarEncabezado("PARÁMETROS");
     long long discoMb;
     long long bloqueKb;
 
@@ -123,6 +128,8 @@ int main() {
     constexpr std::chrono::seconds intervaloEliminacion{5};
     constexpr std::chrono::seconds inicioAcceso{30};
     constexpr std::chrono::seconds intervaloAcceso{5};
+    mostrarEncabezado("INICIO DE LA SIMULACIÓN");
+    std::cout << std::flush;
     const auto inicio = Reloj::now();
     auto proximaCreacion = inicio + intervaloCreacion;
     auto proximaEliminacion = inicio + inicioEliminacion;
@@ -149,6 +156,7 @@ int main() {
             if (eliminarArchivo(disco, idEliminado)) {
                 ++archivosEliminados;
                 const std::chrono::duration<double> transcurrido = Reloj::now() - inicio;
+                mostrarEncabezado("ELIMINACIÓN");
                 std::cout << std::fixed << std::setprecision(3)
                           << "TIEMPO DE ELIMINACIÓN: " << transcurrido.count() << " s\n"
                           << "ID DEL ARCHIVO ELIMINADO: " << idEliminado << '\n';
@@ -179,6 +187,7 @@ int main() {
                 ++operacionesAcceso;
                 accesosBloques += acceso->accesos;
                 const std::chrono::duration<double> transcurrido = Reloj::now() - inicio;
+                mostrarEncabezado("ACCESO");
                 std::cout << std::fixed << std::setprecision(3)
                           << "TIEMPO DE ACCESO: " << transcurrido.count() << " s\n"
                           << "ID DEL ARCHIVO ACCEDIDO: " << archivo.identificador << '\n'
@@ -194,6 +203,7 @@ int main() {
         std::this_thread::sleep_until(proximaCreacion);
         proximaCreacion += intervaloCreacion;
         const std::chrono::duration<double> transcurrido = Reloj::now() - inicio;
+        mostrarEncabezado("CREACIÓN");
         std::cout << std::fixed << std::setprecision(3)
                   << "TIEMPO TRANSCURRIDO: " << transcurrido.count() << " s\n";
 
@@ -286,15 +296,25 @@ int main() {
     }
 
     const std::chrono::duration<double> tiempoTotal = Reloj::now() - inicio;
+    mostrarEncabezado("RESUMEN FINAL DE LA SIMULACIÓN");
     std::cout << std::fixed << std::setprecision(3);
     std::cout << "MOTIVO DE FINALIZACIÓN: " << motivoFinal << '\n';
     std::cout << "MECANISMO ELEGIDO: " << mecanismo << '\n';
     std::cout << "TIEMPO TOTAL DE SIMULACIÓN: " << tiempoTotal.count() << " s\n";
+    std::cout << "\n--- ARCHIVOS ---\n";
     std::cout << "RANGO DE TAMAÑOS DE ARCHIVO: " << archivoMinKb << " a " << archivoMaxKb << " KB\n";
-    std::cout << "BLOQUES COMPLETOS: " << totalBloques << '\n';
     std::cout << "ARCHIVOS CREADOS: " << archivosCreados << '\n';
     std::cout << "ARCHIVOS ELIMINADOS: " << archivosEliminados << '\n';
     std::cout << "ARCHIVOS EXISTENTES: " << disco.archivos.size() << '\n';
+    std::cout << "\n--- UTILIZACIÓN DEL DISCO ---\n";
+    std::cout << "BLOQUES COMPLETOS: " << totalBloques << '\n';
+    std::cout << "BLOQUES LIBRES: " << estadisticas.libres << '\n';
+    std::cout << "BLOQUES OCUPADOS: " << estadisticas.ocupados << '\n';
+    std::cout << "UTILIZACIÓN DEL DISCO: " << estadisticas.utilizacion << " %\n";
+    std::cout << "\n--- FRAGMENTACIÓN EXTERNA ---\n";
+    std::cout << "FRAGMENTACIÓN EXTERNA FINAL: " << estadisticas.fragmentacionExterna << " %\n";
+    std::cout << "FRAGMENTACIÓN EXTERNA MÁXIMA: " << fragmentacionMaxima << " %\n";
+    std::cout << "\n--- ACCESOS ---\n";
     std::cout << "OPERACIONES DE ACCESO: " << operacionesAcceso << '\n';
     std::cout << "TOTAL DE ACCESOS A BLOQUES: " << accesosBloques << '\n';
     std::cout << "PROMEDIO DE ACCESOS A BLOQUES POR OPERACIÓN: "
@@ -302,10 +322,5 @@ int main() {
     if (operacionesAcceso == 0) {
         std::cout << "NO HUBO ACCESOS A ARCHIVOS.\n";
     }
-    std::cout << "BLOQUES LIBRES: " << estadisticas.libres << '\n';
-    std::cout << "BLOQUES OCUPADOS: " << estadisticas.ocupados << '\n';
-    std::cout << "UTILIZACIÓN DEL DISCO: " << estadisticas.utilizacion << " %\n";
-    std::cout << "FRAGMENTACIÓN EXTERNA FINAL: " << estadisticas.fragmentacionExterna << " %\n";
-    std::cout << "FRAGMENTACIÓN EXTERNA MÁXIMA: " << fragmentacionMaxima << " %\n";
     return 1;
 }
