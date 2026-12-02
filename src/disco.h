@@ -8,6 +8,8 @@
 #include <vector>
 
 inline constexpr long long kbPorMb = 1024;
+inline constexpr int bytesPorKb = 1024;
+inline constexpr int bytesPorPuntero = 4;
 inline constexpr int bloqueLibre = -1;
 using EnlaceBloque = std::uint32_t;
 inline constexpr EnlaceBloque finCadena = std::numeric_limits<EnlaceBloque>::max();

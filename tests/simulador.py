@@ -63,33 +63,47 @@ def comprobarCiclo(mecanismo, bloque, rango, archivos, motivo, ocupados):
 def comprobarEliminacionesPeriodicas():
     resultado = ejecutar(["1", "64", "64", "64", "contigua"], timeout=46)
     salida = resultado.stdout
-    nombre = "eliminaciones periódicas"
+    nombre = "eliminaciones y accesos periódicos"
     creaciones = [float(tiempo) for tiempo in re.findall(
         r"^TIEMPO TRANSCURRIDO: (\d+\.\d+) s$", salida, re.MULTILINE)]
     eliminaciones = [float(tiempo) for tiempo in re.findall(
         r"^TIEMPO DE ELIMINACIÓN: (\d+\.\d+) s$", salida, re.MULTILINE)]
+    accesos = [float(tiempo) for tiempo in re.findall(
+        r"^TIEMPO DE ACCESO: (\d+\.\d+) s$", salida, re.MULTILINE)]
     exigir(resultado.returncode == 1 and len(creaciones) == 19 and len(eliminaciones) == 2
            and all(abs(real - previsto) <= 0.75
                    for real, previsto in zip(creaciones, range(2, 39, 2)))
            and all(abs(real - previsto) <= 0.75
-                   for real, previsto in zip(eliminaciones, [30, 35])), nombre, resultado)
+                   for real, previsto in zip(eliminaciones, [30, 35]))
+           and len(accesos) == 2 and all(abs(real - previsto) <= 0.75
+                                        for real, previsto in zip(accesos, [30, 35])), nombre, resultado)
 
-    eventos = re.findall(r"^ID DEL ARCHIVO( ELIMINADO)?: (\d+)$", salida, re.MULTILINE)
+    eventos = re.findall(r"^ID DEL ARCHIVO( ELIMINADO| ACCEDIDO)?: (\d+)$", salida, re.MULTILINE)
     activos = set()
     siguiente = 1
-    for eliminacion, valor in eventos:
+    for tipo, valor in eventos:
         identificador = int(valor)
-        if eliminacion:
+        if tipo == " ELIMINADO":
             exigir(identificador in activos, nombre, resultado)
             activos.remove(identificador)
+        elif tipo == " ACCEDIDO":
+            exigir(identificador in activos, nombre, resultado)
         else:
             exigir(identificador == siguiente, nombre, resultado)
             activos.add(identificador)
             siguiente += 1
     exigir(siguiente == 19 and len(activos) == 16
            and "ARCHIVOS CREADOS: 18" in salida.splitlines()
-           and "ARCHIVOS ELIMINADOS: 2" in salida.splitlines(), nombre, resultado)
-    print(f"{nombre}: eliminaciones en {eliminaciones} s y creaciones cada 2 s")
+           and "ARCHIVOS ELIMINADOS: 2" in salida.splitlines()
+           and "OPERACIONES DE ACCESO: 2" in salida.splitlines()
+           and "TOTAL DE ACCESOS A BLOQUES: 2" in salida.splitlines(), nombre, resultado)
+    orden = [tipo for tipo, _ in eventos]
+    exigir(orden[14:17] == [" ELIMINADO", " ACCEDIDO", ""]
+           and orden[19:22] == [" ELIMINADO", " ACCEDIDO", ""], nombre, resultado)
+    posiciones = re.findall(r"^POSICIÓN LÓGICA: (\d+) bytes$", salida, re.MULTILINE)
+    exigir(len(posiciones) == 2 and all(0 <= int(posicion) < 64 * 1024
+                                       for posicion in posiciones), nombre, resultado)
+    print(f"{nombre}: eliminaciones en {eliminaciones} s, accesos en {accesos} s y creaciones cada 2 s")
 
 
 def main():

@@ -1,5 +1,7 @@
+#include "acceso.h"
 #include "asignacion.h"
 
+#include <algorithm>
 #include <chrono>
 #include <iomanip>
 #include <iostream>
@@ -21,6 +23,16 @@ bool leerEnteroPositivo(const char* mensaje, long long& valor) {
     std::istringstream entrada(linea); // VERIFICAR QUE SEA ENTERO POSITIVO (3 CONDICIONES)
     char sobrante;
     return (entrada >> valor) && valor > 0 && !(entrada >> sobrante);
+}
+
+std::string mostrarBytes(PosicionBytes valor) {
+    std::string texto;
+    do {
+        texto.push_back(static_cast<char>('0' + valor % 10));
+        valor /= 10;
+    } while (valor > 0);
+    std::reverse(texto.begin(), texto.end());
+    return texto;
 }
 
 int main() {
@@ -97,14 +109,20 @@ int main() {
     constexpr std::chrono::seconds intervaloCreacion{2};
     constexpr std::chrono::seconds inicioEliminacion{30};
     constexpr std::chrono::seconds intervaloEliminacion{5};
+    constexpr std::chrono::seconds inicioAcceso{30};
+    constexpr std::chrono::seconds intervaloAcceso{5};
     const auto inicio = Reloj::now();
     auto proximaCreacion = inicio + intervaloCreacion;
     auto proximaEliminacion = inicio + inicioEliminacion;
+    auto proximoAcceso = inicio + inicioAcceso;
     unsigned int siguienteId = 1;
     unsigned int archivosCreados = 0;
     unsigned int archivosEliminados = 0;
+    std::uint64_t operacionesAcceso = 0;
+    std::uint64_t accesosBloques = 0;
     for (;;) {
-        if (proximaEliminacion <= proximaCreacion) {
+        // En un empate se procesa eliminación, acceso y creación, en ese orden.
+        if (proximaEliminacion <= proximaCreacion && proximaEliminacion <= proximoAcceso) {
             std::this_thread::sleep_until(proximaEliminacion);
             proximaEliminacion += intervaloEliminacion;
             if (disco.archivos.empty()) {
@@ -119,6 +137,37 @@ int main() {
                 std::cout << std::fixed << std::setprecision(3)
                           << "TIEMPO DE ELIMINACIÓN: " << transcurrido.count() << " s\n"
                           << "ID DEL ARCHIVO ELIMINADO: " << idEliminado << std::endl;
+            }
+            continue;
+        }
+
+        if (proximoAcceso <= proximaCreacion) {
+            std::this_thread::sleep_until(proximoAcceso);
+            proximoAcceso += intervaloAcceso;
+            if (disco.archivos.empty()) {
+                continue;
+            }
+
+            std::uniform_int_distribution<std::size_t> elegirArchivo(0, disco.archivos.size() - 1);
+            const auto& archivo = disco.archivos[elegirArchivo(generador)];
+            // Cada KB tiene la misma cantidad de bytes, incluso para archivos muy grandes.
+            std::uniform_int_distribution<long long> elegirKb(0, archivo.tamanoKb - 1);
+            std::uniform_int_distribution<int> elegirByte(0, bytesPorKb - 1);
+            const auto posicion = static_cast<PosicionBytes>(elegirKb(generador)) * bytesPorKb
+                                + elegirByte(generador);
+            const auto acceso = accederArchivo(archivo, posicion, bloqueKb);
+            if (acceso) {
+                ++operacionesAcceso;
+                accesosBloques += acceso->accesos;
+                const std::chrono::duration<double> transcurrido = Reloj::now() - inicio;
+                std::cout << std::fixed << std::setprecision(3)
+                          << "TIEMPO DE ACCESO: " << transcurrido.count() << " s\n"
+                          << "ID DEL ARCHIVO ACCEDIDO: " << archivo.identificador << '\n'
+                          << "POSICIÓN LÓGICA: " << mostrarBytes(posicion) << " bytes\n"
+                          << "BLOQUE LÓGICO: " << acceso->bloqueLogico << '\n'
+                          << "DESPLAZAMIENTO: " << mostrarBytes(acceso->desplazamiento) << " bytes\n"
+                          << "BLOQUE FÍSICO: " << acceso->bloqueFisico << '\n'
+                          << "ACCESOS A BLOQUES: " << acceso->accesos << std::endl;
             }
             continue;
         }
@@ -205,6 +254,8 @@ int main() {
     std::cout << "BLOQUES COMPLETOS: " << totalBloques << '\n';
     std::cout << "ARCHIVOS CREADOS: " << archivosCreados << '\n';
     std::cout << "ARCHIVOS ELIMINADOS: " << archivosEliminados << '\n';
+    std::cout << "OPERACIONES DE ACCESO: " << operacionesAcceso << '\n';
+    std::cout << "TOTAL DE ACCESOS A BLOQUES: " << accesosBloques << '\n';
     std::cout << "BLOQUES LIBRES: " << libres << '\n';
     std::cout << "BLOQUES OCUPADOS: " << ocupados << '\n';
     return 1;
